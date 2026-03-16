@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FraudShield — Banking Fraud Detection</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <!-- ═══════════════════════════ LOGIN SCREEN ════════════════════════════ -->
+    <div id="login-screen" class="login-screen">
+      <div class="login-card">
+        <div class="login-logo">
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <h1 class="login-title">FraudShield</h1>
+        <p class="login-sub">Banking Fraud Detection System</p>
+        <div class="form-group">
+          <label>Username</label>
+          <input
+            type="text"
+            id="login-username"
+            placeholder="e.g. admin"
+            autocomplete="off"
+          />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input
+            type="password"
+            id="login-password"
+            placeholder="same as username"
+          />
+        </div>
+        <div class="login-hint">
+          <strong>Demo:</strong> admin/admin · Anita Verma/Anita Verma · Rajesh
+          Kumar/Rajesh Kumar
+        </div>
+        <button class="btn btn-primary btn-full" onclick="doLogin()">
+          Sign In
+        </button>
+        <div class="login-error" id="login-error"></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════ APP SHELL ═══════════════════════════════ -->
+    <div id="app-shell" class="app-shell hidden">
+      <!-- SIDEBAR -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-icon">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <span class="brand-name">FraudShield</span>
+        </div>
+
+        <nav class="sidebar-nav" id="sidebar-nav">
+          <!-- rendered by JS based on role -->
+        </nav>
+
+        <div class="sidebar-footer">
+          <div>
+            <div class="sf-user" id="sf-username">—</div>
+            <div class="sf-role" id="sf-role">—</div>
+          </div>
+          <button class="btn-logout" onclick="doLogout()" title="Logout">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN -->
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="menu-btn" id="menuBtn">
+              <span></span><span></span><span></span>
+            </button>
+            <h1 class="page-title" id="pageTitle">Dashboard</h1>
+          </div>
+          <div class="topbar-right">
+            <span class="topbar-date" id="topbarDate"></span>
+            <!-- NO global transaction button here -->
+          </div>
+        </header>
+
+        <!-- ── DASHBOARD ── -->
+        <section class="page active" id="page-dashboard">
+          <div class="stats-grid" id="stats-grid">
+            <div class="stat-card stat-blue">
+              <div class="stat-label">Total Transactions</div>
+              <div class="stat-value" id="stat-total">—</div>
+              <div class="stat-sub">all time</div>
+            </div>
+            <div class="stat-card stat-yellow">
+              <div class="stat-label">Flagged</div>
+              <div class="stat-value" id="stat-flagged">—</div>
+              <div class="stat-sub">under review</div>
+            </div>
+            <div class="stat-card stat-red">
+              <div class="stat-label">Failed</div>
+              <div class="stat-value" id="stat-failed">—</div>
+              <div class="stat-sub">insufficient / blocked</div>
+            </div>
+            <div class="stat-card stat-green">
+              <div class="stat-label">Active Accounts</div>
+              <div class="stat-value" id="stat-accounts">—</div>
+              <div class="stat-sub">customers</div>
+            </div>
+          </div>
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Recent Flagged Transactions</h2>
+                <a href="#" class="card-link" onclick="switchPage('fraud')"
+                  >View all →</a
+                >
+              </div>
+              <div class="table-wrap" id="dash-flagged-table">
+                <div class="loading-spinner"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Open Investigations</h2>
+                <a
+                  href="#"
+                  class="card-link"
+                  onclick="switchPage('investigations')"
+                  >View all →</a
+                >
+              </div>
+              <div id="dash-investigations" class="inv-mini-list">
+                <div class="loading-spinner"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── TRANSACTIONS ── -->
+        <section class="page" id="page-transactions">
+          <div class="page-toolbar">
+            <div class="filter-group">
+              <button class="filter-btn active" data-filter="ALL">All</button>
+              <button class="filter-btn" data-filter="NORMAL">Normal</button>
+              <button class="filter-btn" data-filter="FLAGGED">Flagged</button>
+              <button class="filter-btn" data-filter="FAILED">Failed</button>
+            </div>
+            <button class="btn btn-primary" onclick="openNewTransactionModal()">
+              + New Transaction
+            </button>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="transactions-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── CUSTOMERS ── -->
+        <section class="page" id="page-customers">
+          <div class="page-toolbar">
+            <input
+              class="search-input"
+              id="customer-search"
+              placeholder="Search by name or email…"
+              oninput="filterCustomers()"
+            />
+            <button class="btn btn-primary" onclick="openCustomerModal()">
+              + Add Customer
+            </button>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="customers-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── ACCOUNTS ── -->
+        <section class="page" id="page-accounts">
+          <div class="page-toolbar">
+            <div class="filter-group">
+              <button class="filter-btn active" data-filter="ALL">All</button>
+              <button class="filter-btn" data-filter="ACTIVE">Active</button>
+              <button class="filter-btn" data-filter="BLOCKED">Blocked</button>
+              <button class="filter-btn" data-filter="INACTIVE">
+                Inactive
+              </button>
+            </div>
+            <button
+              class="btn btn-primary"
+              id="add-account-btn"
+              onclick="openAccountModal()"
+              style="display: none"
+            >
+              + Add Account
+            </button>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="accounts-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── HISTORY ── -->
+        <section class="page" id="page-history">
+          <div class="page-toolbar">
+            <h2 class="section-subtitle">
+              Click an account to view its full transaction history
+            </h2>
+          </div>
+          <div class="history-layout">
+            <div class="card history-left">
+              <div class="card-header">
+                <h2 class="card-title">Accounts</h2>
+              </div>
+              <div id="history-account-list">
+                <div class="loading-spinner"></div>
+              </div>
+            </div>
+            <div class="card history-right">
+              <div class="card-header">
+                <h2 class="card-title" id="history-panel-title">
+                  Select an account
+                </h2>
+              </div>
+              <div class="table-wrap" id="history-txn-table">
+                <div class="empty-state"><p>← Select an account</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── FRAUD LOGS ── -->
+        <section class="page" id="page-fraud">
+          <div class="page-toolbar">
+            <h2 class="section-subtitle">
+              All flagged transactions with fraud reasons
+            </h2>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="fraud-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── FRAUD ALERTS (customer only) ── -->
+        <section class="page" id="page-alerts">
+          <div class="page-toolbar">
+            <h2 class="section-subtitle">Fraud alerts on your accounts</h2>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="alerts-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── INVESTIGATIONS ── -->
+        <section class="page" id="page-investigations">
+          <div class="page-toolbar">
+            <div class="filter-group">
+              <button class="filter-btn active" data-filter="ALL">All</button>
+              <button class="filter-btn" data-filter="PENDING">Pending</button>
+              <button class="filter-btn" data-filter="UNDER_REVIEW">
+                Under Review
+              </button>
+              <button class="filter-btn" data-filter="RESOLVED">
+                Resolved
+              </button>
+              <button class="filter-btn" data-filter="FALSE_ALARM">
+                False Alarm
+              </button>
+            </div>
+            <button class="btn btn-primary" onclick="openInvestigationModal()">
+              + Open Investigation
+            </button>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="investigations-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── MERCHANTS ── -->
+        <section class="page" id="page-merchants">
+          <div class="page-toolbar">
+            <h2 class="section-subtitle">
+              Merchants blocked from processing transactions
+            </h2>
+            <button class="btn btn-danger" onclick="openMerchantModal()">
+              + Block Merchant
+            </button>
+          </div>
+          <div class="card">
+            <div class="table-wrap" id="merchants-table">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <!-- /app-shell -->
+
+    <!-- ═══════════════════════════ MODALS ══════════════════════════════════ -->
+    <div
+      class="modal-overlay"
+      id="modalOverlay"
+      onclick="closeAllModals()"
+    ></div>
+
+    <!-- New Transaction -->
+    <div class="modal" id="modal-transaction">
+      <div class="modal-header">
+        <h3>New Transaction</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Account ID</label
+          ><input type="number" id="txn-account-id" placeholder="e.g. 1" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Type</label>
+            <select id="txn-type">
+              <option value="DEBIT">DEBIT</option>
+              <option value="CREDIT">CREDIT</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Amount (₹)</label
+            ><input type="number" id="txn-amount" placeholder="5000" min="1" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Merchant <span class="optional">(opt)</span></label
+            ><input type="text" id="txn-merchant" placeholder="Amazon" />
+          </div>
+          <div class="form-group">
+            <label>Location <span class="optional">(opt)</span></label
+            ><input type="text" id="txn-location" placeholder="Mumbai" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Description <span class="optional">(opt)</span></label
+          ><input type="text" id="txn-desc" placeholder="Online shopping" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitTransaction()">
+          Submit
+        </button>
+      </div>
+    </div>
+
+    <!-- Transaction Result -->
+    <div class="modal modal-sm" id="modal-txn-result">
+      <div class="modal-header">
+        <h3>Transaction Result</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body" id="txn-result-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeAllModals()">Done</button>
+      </div>
+    </div>
+
+    <!-- Add/Edit Customer -->
+    <div class="modal" id="modal-customer">
+      <div class="modal-header">
+        <h3 id="customer-modal-title">Add Customer</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name</label
+            ><input type="text" id="cust-name" placeholder="Rajesh Kumar" />
+          </div>
+          <div class="form-group">
+            <label>Email</label
+            ><input
+              type="email"
+              id="cust-email"
+              placeholder="rajesh@email.com"
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Street</label
+          ><input type="text" id="cust-street" placeholder="MG Road, Andheri" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>City</label
+            ><input type="text" id="cust-city" placeholder="Mumbai" />
+          </div>
+          <div class="form-group">
+            <label>State</label
+            ><input type="text" id="cust-state" placeholder="Maharashtra" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label
+            >Phone Numbers <span class="optional">(one per line)</span></label
+          >
+          <textarea
+            id="cust-phones"
+            rows="3"
+            placeholder="9876543210&#10;0222345678"
+          ></textarea>
+        </div>
+        <input type="hidden" id="cust-id" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitCustomer()">
+          Save Customer
+        </button>
+      </div>
+    </div>
+
+    <!-- Add Account -->
+    <div class="modal" id="modal-account">
+      <div class="modal-header">
+        <h3>Add Account</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Customer</label>
+          <select id="acc-customer-select">
+            <option value="">— select customer —</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Account Number</label
+            ><input type="text" id="acc-number" placeholder="ACC2001" />
+          </div>
+          <div class="form-group">
+            <label>Account Type</label>
+            <select id="acc-type">
+              <option value="SAVINGS">SAVINGS</option>
+              <option value="CURRENT">CURRENT</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Opening Balance (₹)</label
+          ><input type="number" id="acc-balance" placeholder="0" min="0" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitAccount()">
+          Create Account
+        </button>
+      </div>
+    </div>
+
+    <!-- Open/Update Investigation -->
+    <div class="modal modal-lg" id="modal-investigation">
+      <div class="modal-header">
+        <h3 id="inv-modal-title">Open Investigation</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Unassigned fraud log selector (shown when opening new) -->
+        <div id="inv-log-selector-wrap">
+          <div class="form-group">
+            <label>Select Fraud Log</label>
+            <div id="inv-log-list" class="fraud-log-picker">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
+        </div>
+        <div id="inv-txn-display" class="inv-txn-display hidden"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Investigator</label>
+            <select id="inv-investigator-select">
+              <option value="">— select —</option>
+            </select>
+          </div>
+          <div class="form-group" id="inv-status-group" style="display: none">
+            <label>Status</label>
+            <select id="inv-status">
+              <option value="PENDING">PENDING</option>
+              <option value="UNDER_REVIEW">UNDER REVIEW</option>
+              <option value="RESOLVED">RESOLVED</option>
+              <option value="FALSE_ALARM">FALSE ALARM</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Notes</label
+          ><textarea
+            id="inv-notes"
+            rows="3"
+            placeholder="Describe findings…"
+          ></textarea>
+        </div>
+        <input type="hidden" id="inv-id" />
+        <input type="hidden" id="inv-txn-id" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="submitInvestigation()">
+          Save
+        </button>
+      </div>
+    </div>
+
+    <!-- Block Merchant -->
+    <div class="modal modal-sm" id="modal-merchant">
+      <div class="modal-header">
+        <h3>Block Merchant</h3>
+        <button class="modal-close" onclick="closeAllModals()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Merchant Name</label
+          ><input
+            type="text"
+            id="merch-name"
+            placeholder="Suspicious Store Inc."
+          />
+        </div>
+        <div class="form-group">
+          <label>Reason</label
+          ><input
+            type="text"
+            id="merch-reason"
+            placeholder="Multiple fraud complaints"
+          />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAllModals()">Cancel</button>
+        <button class="btn btn-danger" onclick="submitMerchant()">
+          Block Merchant
+        </button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
