@@ -84,11 +84,10 @@ CREATE TABLE transactions (
 -- TABLE 6: FRAUD_LOGS  (weak entity)
 -- ============================================================================
 CREATE TABLE fraud_logs (
+    fraud_id       INT AUTO_INCREMENT PRIMARY KEY,
     transaction_id INT NOT NULL,
-    fraud_id       INT NOT NULL,
     reason         VARCHAR(300) NOT NULL,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (transaction_id, fraud_id),
     CONSTRAINT fk_fraud_txn
         FOREIGN KEY (transaction_id) REFERENCES transactions(transaction_id)
         ON DELETE CASCADE ON UPDATE CASCADE
@@ -170,7 +169,7 @@ BEGIN
     ELSE
         -- R2: High-value
         IF NEW.amount > threshold_amt THEN
-            SET v_reason = CONCAT(v_reason, 'High-value transaction (₹', NEW.amount, ' > ₹', threshold_amt, '). ');
+            SET v_reason = CONCAT(v_reason, 'High-value transaction (INR ', NEW.amount, ' > INR ', threshold_amt, '). ');
             SET NEW.status = 'FLAGGED';
         END IF;
 
@@ -242,7 +241,6 @@ BEGIN
     DECLARE v_rapid       INT DEFAULT 0;
     DECLARE v_daily       DECIMAL(15,2) DEFAULT 0.00;
     DECLARE v_loc_count   INT DEFAULT 0;
-    DECLARE v_next_id     INT DEFAULT 1;
     DECLARE v_flagged_24h INT DEFAULT 0;
     DECLARE threshold_amt DECIMAL(15,2) DEFAULT 50000.00;
     DECLARE daily_limit   DECIMAL(15,2) DEFAULT 100000.00;
@@ -252,7 +250,7 @@ BEGIN
         SELECT balance INTO v_balance FROM accounts WHERE account_id = NEW.account_id;
 
         IF NEW.amount > threshold_amt THEN
-            SET v_reason = CONCAT(v_reason, 'High-value transaction (₹', NEW.amount, ' > ₹', threshold_amt, '). ');
+            SET v_reason = CONCAT(v_reason, 'High-value transaction (INR ', NEW.amount, ' > INR ', threshold_amt, '). ');
         END IF;
 
         IF NEW.transaction_type = 'DEBIT' AND NEW.merchant_name IS NOT NULL THEN
@@ -294,11 +292,9 @@ BEGIN
             END IF;
         END IF;
 
-        SELECT COALESCE(MAX(fraud_id), 0) + 1 INTO v_next_id
-        FROM fraud_logs WHERE transaction_id = NEW.transaction_id;
-
-        INSERT INTO fraud_logs (transaction_id, fraud_id, reason)
-        VALUES (NEW.transaction_id, v_next_id, v_reason);
+        -- fraud_id is AUTO_INCREMENT — just insert, DB assigns the next id
+        INSERT INTO fraud_logs (transaction_id, reason)
+        VALUES (NEW.transaction_id, v_reason);
 
         -- Auto-freeze: >3 FLAGGED in 24h
         SELECT COUNT(*) INTO v_flagged_24h FROM transactions

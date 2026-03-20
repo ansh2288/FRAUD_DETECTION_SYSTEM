@@ -6,6 +6,7 @@ import os
 import threading
 import webbrowser
 import time
+import datetime
 from flask import Flask, request, jsonify, render_template, session
 from flask_cors import CORS
 import mysql.connector
@@ -27,7 +28,7 @@ CORS(app, supports_credentials=True)
 DB_CONFIG = {
     "host":     "localhost",
     "user":     "root",
-    "password": "password",
+    "password": "Kalpana@1",
     "database": "fraud_detection_db"
 }
 
@@ -366,7 +367,7 @@ def account_history(aid):
     rows = db_query("""
         SELECT t.*, fl.reason AS fraud_reason
         FROM transactions t
-        LEFT JOIN fraud_logs fl ON t.transaction_id = fl.transaction_id AND fl.fraud_id=1
+        LEFT JOIN fraud_logs fl ON t.transaction_id = fl.transaction_id
         WHERE t.account_id=%s
         ORDER BY t.transaction_date DESC
     """, (aid,), fetch="all")
@@ -414,7 +415,7 @@ def get_transactions():
         FROM transactions t
         INNER JOIN accounts  a  ON t.account_id  = a.account_id
         INNER JOIN customers c  ON a.customer_id = c.customer_id
-        LEFT  JOIN fraud_logs fl ON t.transaction_id = fl.transaction_id AND fl.fraud_id=1
+        LEFT  JOIN fraud_logs fl ON t.transaction_id = fl.transaction_id
         {where}
         ORDER BY t.transaction_date DESC
     """
@@ -455,18 +456,25 @@ def add_transaction():
         if field not in d:
             return jsonify({"error": f"Missing: {field}"}), 400
 
+    # Validate Account Existence
+    acc = db_query("SELECT customer_id FROM accounts WHERE account_id=%s",
+                   (d['account_id'],), fetch="one")
+    if not acc:
+        return jsonify({"error": "Invalid Account ID: Account does not exist."}), 404
+
     # Customer can only transact on own accounts
     u = current_user()
     if u['role'] == 'customer':
-        acc = db_query("SELECT customer_id FROM accounts WHERE account_id=%s",
-                       (d['account_id'],), fetch="one")
-        if not acc or acc['customer_id'] != u['customer_id']:
-            return jsonify({"error": "Access denied"}), 403
+        if acc['customer_id'] != u['customer_id']:
+            return jsonify({"error": "Access denied: This account does not belong to you."}), 403
 
+    ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+    now_ist = datetime.datetime.now(ist).strftime('%Y-%m-%d %H:%M:%S')
+    
     new_id = db_query(
-        "INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description) VALUES (%s,%s,%s,%s,%s,%s)",
+        "INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description,transaction_date) VALUES (%s,%s,%s,%s,%s,%s,%s)",
         (d['account_id'], d['transaction_type'].upper(), d['amount'],
-         d.get('merchant_name'), d.get('location'), d.get('description')),
+         d.get('merchant_name'), d.get('location'), d.get('description'), now_ist),
         commit=True)
 
     txn = db_query("SELECT * FROM transactions WHERE transaction_id=%s", (new_id,), fetch="one")
@@ -485,7 +493,7 @@ def add_transaction():
 @app.route('/fraud-logs', methods=['GET'])
 @require_role('admin', 'investigator')
 def get_fraud_logs():
-    return jsonify(db_query("SELECT * FROM fraud_logs ORDER BY created_at DESC", fetch="all"))
+    return jsonify(db_query("SELECT fraud_id AS log_id, transaction_id, reason, created_at FROM fraud_logs ORDER BY created_at DESC", fetch="all"))
 
 
 # Unassigned fraud logs (no investigation opened yet)
@@ -493,7 +501,7 @@ def get_fraud_logs():
 @require_role('admin', 'investigator')
 def get_unassigned_fraud_logs():
     rows = db_query("""
-        SELECT fl.transaction_id, fl.fraud_id, fl.reason, fl.created_at,
+        SELECT fl.transaction_id, fl.fraud_id AS log_id, fl.reason, fl.created_at,
                t.amount, t.transaction_type, t.merchant_name, t.location,
                c.name AS customer_name, a.account_number
         FROM fraud_logs fl
@@ -538,7 +546,7 @@ _INV_SELECT = """
     INNER JOIN transactions t  ON fi.transaction_id = t.transaction_id
     INNER JOIN accounts     a  ON t.account_id      = a.account_id
     INNER JOIN customers    c  ON a.customer_id     = c.customer_id
-    LEFT  JOIN fraud_logs   fl ON fi.transaction_id = fl.transaction_id AND fl.fraud_id=1
+    LEFT  JOIN fraud_logs   fl ON fi.transaction_id = fl.transaction_id
 """
 
 
