@@ -175,14 +175,18 @@ BEGIN
         END IF;
 
         -- R3: Blocked merchant
-        IF NEW.transaction_type = 'DEBIT' AND NEW.merchant_name IS NOT NULL THEN
-            SELECT COUNT(*) INTO v_blocked FROM blocked_merchants
-            WHERE merchant_name = NEW.merchant_name;
-            IF v_blocked > 0 THEN
-                SET v_reason = CONCAT(v_reason, 'Transaction with blocked merchant: ', NEW.merchant_name, '. ');
-                SET NEW.status = 'FLAGGED';
-            END IF;
-        END IF;
+		IF NEW.transaction_type = 'DEBIT' AND NEW.merchant_name IS NOT NULL THEN
+			SELECT COUNT(*) INTO v_blocked 
+			FROM blocked_merchants
+			WHERE LOWER(REPLACE(TRIM(merchant_name), ' ', '')) =
+				  LOWER(REPLACE(TRIM(NEW.merchant_name), ' ', ''));
+
+			IF v_blocked > 0 THEN
+				SET v_reason = CONCAT(v_reason, 
+					'Transaction with blocked merchant: ', NEW.merchant_name, '. ');
+				SET NEW.status = 'FLAGGED';
+			END IF;
+		END IF;
 
         -- R4: Rapid transactions (≥3 in last 2 minutes)
         SELECT COUNT(*) INTO v_rapid FROM transactions
@@ -243,7 +247,7 @@ BEGIN
     DECLARE v_daily       DECIMAL(15,2) DEFAULT 0.00;
     DECLARE v_loc_count   INT DEFAULT 0;
     DECLARE v_next_id     INT DEFAULT 1;
-    DECLARE v_flagged_24h INT DEFAULT 0;
+    DECLARE v_flagged_total INT DEFAULT 0;
     DECLARE threshold_amt DECIMAL(15,2) DEFAULT 50000.00;
     DECLARE daily_limit   DECIMAL(15,2) DEFAULT 100000.00;
 
@@ -255,12 +259,17 @@ BEGIN
             SET v_reason = CONCAT(v_reason, 'High-value transaction (₹', NEW.amount, ' > ₹', threshold_amt, '). ');
         END IF;
 
-        IF NEW.transaction_type = 'DEBIT' AND NEW.merchant_name IS NOT NULL THEN
-            SELECT COUNT(*) INTO v_blocked FROM blocked_merchants WHERE merchant_name = NEW.merchant_name;
-            IF v_blocked > 0 THEN
-                SET v_reason = CONCAT(v_reason, 'Transaction with blocked merchant: ', NEW.merchant_name, '. ');
-            END IF;
-        END IF;
+	IF NEW.transaction_type = 'DEBIT' AND NEW.merchant_name IS NOT NULL THEN
+		SELECT COUNT(*) INTO v_blocked 
+		FROM blocked_merchants
+		WHERE LOWER(REPLACE(TRIM(merchant_name), ' ', '')) =
+			  LOWER(REPLACE(TRIM(NEW.merchant_name), ' ', ''));
+
+		IF v_blocked > 0 THEN
+			SET v_reason = CONCAT(v_reason, 
+				'Transaction with blocked merchant: ', NEW.merchant_name, '. ');
+		END IF;
+	END IF;
 
         SELECT COUNT(*) INTO v_rapid FROM transactions
         WHERE account_id = NEW.account_id
@@ -300,15 +309,17 @@ BEGIN
         INSERT INTO fraud_logs (transaction_id, fraud_id, reason)
         VALUES (NEW.transaction_id, v_next_id, v_reason);
 
-        -- Auto-freeze: >3 FLAGGED in 24h
-        SELECT COUNT(*) INTO v_flagged_24h FROM transactions
-        WHERE account_id = NEW.account_id
-          AND status = 'FLAGGED'
-          AND transaction_date >= (NOW() - INTERVAL 24 HOUR);
+        -- Auto-freeze: >=3 FLAGGED 
+		SELECT COUNT(*) INTO v_flagged_total 
+		FROM transactions
+		WHERE account_id = NEW.account_id
+		  AND status = 'FLAGGED';
 
-        IF v_flagged_24h > 3 THEN
-            UPDATE accounts SET status = 'BLOCKED' WHERE account_id = NEW.account_id;
-        END IF;
+		IF v_flagged_total >= 3 THEN
+			UPDATE accounts 
+			SET status = 'BLOCKED' 
+			WHERE account_id = NEW.account_id;
+		END IF;
 
     END IF;
 END$$
@@ -461,9 +472,9 @@ INSERT INTO accounts (customer_id,account_number,balance,account_type,status) VA
 (5,'ACC1005', 30000.00,'CURRENT','ACTIVE');
 
 INSERT INTO blocked_merchants (merchant_name,reason) VALUES
-('Suspicious Electronics Store','Multiple fraud complaints'),
-('Fake Online Store','Scam website'),
-('Unauthorized Dealer','Illegal operations');
+('New Electronics Store','Multiple fraud complaints'),
+('Meesho','Scam website'),
+('Ajay Workshop','Illegal operations');
 
 -- Users: password = username (plain text, demo only)
 INSERT INTO users (username,password,role,customer_id) VALUES
@@ -488,7 +499,7 @@ INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,locat
 
 -- Flagged: blocked merchant
 INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description) VALUES
-(2,'DEBIT',15000.00,'Suspicious Electronics Store','Delhi','Electronics purchase');
+(2,'DEBIT',15000.00,'New Electronics Store','Delhi','Electronics purchase');
 
 -- Failed: insufficient balance
 INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description) VALUES
