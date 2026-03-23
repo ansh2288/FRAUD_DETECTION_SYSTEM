@@ -735,7 +735,17 @@ async function submitInvestigation() {
 
 // ── FORMATTERS ───────────────────────────────────────────────────
 function money(val) { return parseFloat(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 }); }
-function fmtDate(str) { return str ? new Date(str).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'; }
+function fmtDate(str) { 
+    if (!str) return '—';
+    // Parse the date and force it to display in Indian Standard Time (Asia/Kolkata)
+    const d = new Date(str);
+    // If the backend naive date was forced to GMT by JSON serialization, compensate
+    // so that it doesn't double-add the 5.5 hour offset
+    if (typeof str === 'string' && str.includes('GMT')) {
+        return new Date(str.replace(' GMT', '')).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+    }
+    return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+}
 
 function badge(status) {
     const s = (status || '').toUpperCase();
