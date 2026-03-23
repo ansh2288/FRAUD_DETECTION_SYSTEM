@@ -267,21 +267,20 @@ h1, h2, h3, h4, h5, h6 {
     text-decoration: none;
     border-radius: var(--radius-md);
     font-weight: 500; font-size: 14px;
-    transition: all var(--transition-fast);
+    transition: background 0.15s ease, color 0.15s ease;
 }
-.nav-item svg { width: 18px; height: 18px; opacity: 0.7; transition: all var(--transition-fast); }
+.nav-item svg { width: 18px; height: 18px; opacity: 0.6; transition: opacity 0.15s ease; }
 .nav-item:hover {
     color: #fff;
-    background: var(--bg-card);
+    background: rgba(255, 255, 255, 0.06);
 }
-.nav-item:hover svg { opacity: 1; color: var(--primary); }
+.nav-item:hover svg { opacity: 1; }
 .nav-item.active {
-    background: var(--primary-dim);
-    color: var(--primary);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
     font-weight: 600;
-    box-shadow: inset 3px 0 0 var(--primary);
 }
-.nav-item.active svg { opacity: 1; color: var(--primary); }
+.nav-item.active svg { opacity: 1; }
 
 /* User Card in Sidebar */
 .sidebar-footer {

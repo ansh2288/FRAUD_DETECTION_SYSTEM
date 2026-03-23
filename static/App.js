@@ -217,7 +217,7 @@ async function loadDashboard() {
 
 async function loadTransactions() {
     const tableId = 'transactions-table';
-    document.getElementById(tableId).innerHTML = '<div class="p-8 text-center"><p>Loading records...</p></div>';
+    document.getElementById(tableId).innerHTML = '<div class="p-8 text-center"><p>Loading...</p></div>';
     try {
         cache.transactions = await api('/transactions');
         renderTransactionsTable();
@@ -461,7 +461,7 @@ async function selectHistoryAccount(aid, accNum) {
     if (activeItem) activeItem.style.background = 'var(--bg-surface)';
 
     document.getElementById('history-panel-title').textContent = `Activity for Account ${accNum}`;
-    document.getElementById('history-txn-table').innerHTML = '<p class="p-8 text-center">Fetching ledger...</p>';
+    document.getElementById('history-txn-table').innerHTML = '<p class="p-8 text-center">Loading...</p>';
 
     try {
         const txns = await api(`/api/account-history/${aid}`);
