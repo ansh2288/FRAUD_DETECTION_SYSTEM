@@ -470,15 +470,17 @@ def get_transaction(tid):
 @require_login
 def add_transaction():
     d = request.json
-    for field in ['account_id', 'transaction_type', 'amount']:
+    for field in ['account_number', 'transaction_type', 'amount']:
         if field not in d:
             return jsonify({"error": f"Missing: {field}"}), 400
 
     # Validate Account Existence
-    acc = db_query("SELECT customer_id FROM accounts WHERE account_id=%s",
-                   (d['account_id'],), fetch="one")
+    acc = db_query("SELECT account_id, customer_id FROM accounts WHERE account_number=%s",
+                   (d['account_number'],), fetch="one")
     if not acc:
-        return jsonify({"error": "Invalid Account ID: Account does not exist."}), 404
+        return jsonify({"error": "Invalid Account Number: Account does not exist."}), 404
+    
+    account_id = acc['account_id']
 
     # Customer can only transact on own accounts
     u = current_user()
@@ -491,7 +493,7 @@ def add_transaction():
     
     new_id = db_query(
         "INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description,transaction_date) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (d['account_id'], d['transaction_type'].upper(), d['amount'],
+        (account_id, d['transaction_type'].upper(), d['amount'],
          d.get('merchant_name'), d.get('location'), d.get('description'), now_ist),
         commit=True)
 

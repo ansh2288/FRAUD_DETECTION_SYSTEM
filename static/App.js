@@ -641,7 +641,7 @@ function openNewTransactionModal() {
 
 async function submitTransaction() {
     const body = {
-        account_id: parseInt(document.getElementById('txn-account-id').value),
+        account_number: document.getElementById('txn-account-number').value.trim(),
         transaction_type: document.getElementById('txn-type').value,
         amount: parseFloat(document.getElementById('txn-amount').value),
         merchant_name: document.getElementById('txn-merchant').value.trim() || null,
