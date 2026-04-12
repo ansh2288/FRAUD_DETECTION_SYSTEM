@@ -338,6 +338,18 @@ def get_account(aid):
 @require_role('admin')
 def add_account():
     d = request.json
+
+    # Validate required fields
+    for field in ['customer_id', 'account_number']:
+        if field not in d or not d[field]:
+            return jsonify({"error": f"Missing required field: {field}"}), 400
+
+    # Check if customer exists
+    customer = db_query("SELECT customer_id FROM customers WHERE customer_id=%s",
+                       (d['customer_id'],), fetch="one")
+    if not customer:
+        return jsonify({"error": "Customer not found"}), 404
+
     new_id = db_query(
         "INSERT INTO accounts (customer_id,account_number,balance,account_type,status) VALUES (%s,%s,%s,%s,%s)",
         (d['customer_id'], d['account_number'],
@@ -388,9 +400,15 @@ def get_blocked_merchants():
 @require_role('admin')
 def add_blocked_merchant():
     d = request.json
+
+    # Validate required fields
+    merchant_name = d.get('merchant_name', '').strip()
+    if not merchant_name:
+        return jsonify({"error": "Merchant name is required"}), 400
+
     new_id = db_query(
         "INSERT INTO blocked_merchants (merchant_name,reason) VALUES (%s,%s)",
-        (d['merchant_name'], d.get('reason')), commit=True)
+        (merchant_name, d.get('reason', '').strip() or None), commit=True)
     return jsonify({"message": "Merchant blocked", "merchant_id": new_id}), 201
 
 
@@ -452,15 +470,17 @@ def get_transaction(tid):
 @require_login
 def add_transaction():
     d = request.json
-    for field in ['account_id', 'transaction_type', 'amount']:
+    for field in ['account_number', 'transaction_type', 'amount']:
         if field not in d:
             return jsonify({"error": f"Missing: {field}"}), 400
 
     # Validate Account Existence
-    acc = db_query("SELECT customer_id FROM accounts WHERE account_id=%s",
-                   (d['account_id'],), fetch="one")
+    acc = db_query("SELECT account_id, customer_id FROM accounts WHERE account_number=%s",
+                   (d['account_number'],), fetch="one")
     if not acc:
-        return jsonify({"error": "Invalid Account ID: Account does not exist."}), 404
+        return jsonify({"error": "Invalid Account Number: Account does not exist."}), 404
+    
+    account_id = acc['account_id']
 
     # Customer can only transact on own accounts
     u = current_user()
@@ -473,7 +493,7 @@ def add_transaction():
     
     new_id = db_query(
         "INSERT INTO transactions (account_id,transaction_type,amount,merchant_name,location,description,transaction_date) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (d['account_id'], d['transaction_type'].upper(), d['amount'],
+        (account_id, d['transaction_type'].upper(), d['amount'],
          d.get('merchant_name'), d.get('location'), d.get('description'), now_ist),
         commit=True)
 
@@ -591,16 +611,54 @@ def create_investigation():
 @app.route('/investigations/<int:iid>', methods=['PUT'])
 @require_role('admin', 'investigator')
 def update_investigation(iid):
-    d          = request.json
-    new_status = d.get('investigation_status', '').upper()
-    db_query("""
-        UPDATE fraud_investigations
-        SET investigation_status = COALESCE(NULLIF(%s,''), investigation_status),
-            investigator_name    = COALESCE(%s, investigator_name),
-            notes                = COALESCE(%s, notes)
-        WHERE investigation_id = %s
-    """, (new_status or None, d.get('investigator_name'), d.get('notes'), iid), commit=True)
-    return jsonify({"message": "Investigation updated"})
+    d = request.json
+    conn = cursor = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        # Collect updates dynamically - handle None vs empty string properly
+        investigation_status = (d.get('investigation_status') or '').strip().upper()
+        investigator_name = (d.get('investigator_name') or '').strip()
+        notes = (d.get('notes') or '').strip()
+
+        # Build UPDATE conditionally - only update non-empty fields
+        sql_parts = []
+        params = []
+
+        if investigation_status:
+            sql_parts.append("investigation_status = %s")
+            params.append(investigation_status)
+
+        if investigator_name:
+            sql_parts.append("investigator_name = %s")
+            params.append(investigator_name)
+
+        if notes:
+            sql_parts.append("notes = %s")
+            params.append(notes)
+
+        # Execute update if there are fields to update
+        if sql_parts:
+            params.append(iid)
+            sql = "UPDATE fraud_investigations SET " + ", ".join(sql_parts) + " WHERE investigation_id = %s"
+            cursor.execute(sql, tuple(params))
+            conn.commit()
+
+        return jsonify({"message": "Investigation updated"})
+    except Error as e:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": str(e)}), 500
+    except Exception as e:
+        if conn:
+            conn.rollback()
+        return jsonify({"error": f"Server error: {str(e)}"}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 
 @app.route('/investigations/<int:iid>', methods=['DELETE'])

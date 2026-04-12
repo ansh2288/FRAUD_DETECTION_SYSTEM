@@ -214,8 +214,9 @@
                             <div class="filter-tabs" id="inv-filters">
                                 <button class="filter-btn active" data-filter="ALL">All</button>
                                 <button class="filter-btn" data-filter="PENDING">Pending</button>
-                                <button class="filter-btn" data-filter="IN_PROGRESS">In Progress</button>
-                                <button class="filter-btn" data-filter="CLOSED">Closed</button>
+                                <button class="filter-btn" data-filter="UNDER_REVIEW">Under Review</button>
+                                <button class="filter-btn" data-filter="RESOLVED">Resolved</button>
+                                <button class="filter-btn" data-filter="FALSE_ALARM">False Alarm</button>
                             </div>
                         </div>
                         <div id="investigations-table" class="table-responsive"></div>
@@ -323,7 +324,7 @@
             </div>
             <div class="form-group">
                 <label>Account Number</label>
-                <input type="text" id="acc-number" class="form-input" placeholder="e.g. ACC-1001">
+                <input type="text" id="acc-number" class="form-input" placeholder="e.g. ACC1001">
             </div>
             <div class="flex gap-4">
                 <div class="form-group flex-1">
@@ -350,8 +351,8 @@
             <p class="desc">Enter transaction details.</p>
             
             <div class="form-group">
-                <label>Account ID</label>
-                <input type="number" id="txn-account-id" class="form-input" placeholder="e.g. 1">
+                <label>Account Number</label>
+                <input type="text" id="txn-account-number" class="form-input" placeholder="e.g. ACC1011">
             </div>
             <div class="flex gap-4">
                 <div class="form-group flex-1">
@@ -400,8 +401,9 @@
                 <label>Status</label>
                 <select id="inv-status-select" class="form-input">
                     <option value="PENDING">PENDING</option>
-                    <option value="IN_PROGRESS">IN PROGRESS</option>
-                    <option value="CLOSED">CLOSED</option>
+                    <option value="UNDER_REVIEW">UNDER REVIEW</option>
+                    <option value="RESOLVED">RESOLVED</option>
+                    <option value="FALSE_ALARM">FALSE ALARM</option>
                 </select>
             </div>
             <div class="form-group">

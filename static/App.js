@@ -606,12 +606,13 @@ async function submitCustomer() {
 
 async function openAccountModal() {
     const select = document.getElementById('acc-customer-select');
-    select.innerHTML = '<option value="">— Select Customer —</option>';
     try {
         const customers = await api('/customers');
+        let html = '<option value="">— Select Customer —</option>';
         customers.forEach(c => {
-            select.innerHTML += `<option value="${c.customer_id}">#${c.customer_id} — ${c.name}</option>`;
+            html += `<option value="${c.customer_id}">#${c.customer_id} — ${c.name}</option>`;
         });
+        select.innerHTML = html;
     } catch (e) { }
     openModal('modal-account');
 }
@@ -640,7 +641,7 @@ function openNewTransactionModal() {
 
 async function submitTransaction() {
     const body = {
-        account_id: parseInt(document.getElementById('txn-account-id').value),
+        account_number: document.getElementById('txn-account-number').value.trim(),
         transaction_type: document.getElementById('txn-type').value,
         amount: parseFloat(document.getElementById('txn-amount').value),
         merchant_name: document.getElementById('txn-merchant').value.trim() || null,
@@ -675,12 +676,13 @@ async function openInvestigationModal(invId, txnId) {
 
     // Load Investigators
     const investigatorSelect = document.getElementById('inv-user-select');
-    investigatorSelect.innerHTML = '<option value="">— Unassigned —</option>';
     try {
         const investigators = await api('/investigators');
+        let html = '<option value="">— Unassigned —</option>';
         investigators.forEach(i => {
-            investigatorSelect.innerHTML += `<option value="${i.username}">${i.username}</option>`;
+            html += `<option value="${i.username}">${i.username}</option>`;
         });
+        investigatorSelect.innerHTML = html;
     } catch (e) { }
 
     // Load Data
@@ -720,6 +722,8 @@ async function submitInvestigation() {
         notes: document.getElementById('inv-notes').value.trim()
     };
 
+    console.log('Submitting investigation:', body, 'invId:', invId);
+
     try {
         await api(invId ? `/investigations/${invId}` : '/investigations', {
             method: invId ? 'PUT' : 'POST',
@@ -729,8 +733,75 @@ async function submitInvestigation() {
         closeAllModals();
         loadInvestigations();
     } catch (e) {
+        console.error('Investigation error:', e);
         showToast(e.message, 'error');
     }
+}
+
+function openMerchantModal() {
+    document.getElementById('merc-name').value = '';
+    document.getElementById('merc-reason').value = '';
+    openModal('modal-merchant');
+}
+
+async function submitMerchant() {
+    const body = {
+        merchant_name: document.getElementById('merc-name').value.trim(),
+        reason: document.getElementById('merc-reason').value.trim()
+    };
+
+    if (!body.merchant_name) {
+        showToast('Merchant name is required', 'error');
+        return;
+    }
+
+    try {
+        await api('/blocked-merchants', { method: 'POST', body: JSON.stringify(body) });
+        showToast('Merchant blocked successfully', 'success');
+        closeAllModals();
+        loadMerchants();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function deleteMerchant(mid) {
+    if (confirm('Unblock this merchant?')) {
+        try {
+            await api(`/blocked-merchants/${mid}`, { method: 'DELETE' });
+            showToast('Merchant unblocked', 'success');
+            loadMerchants();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+}
+
+async function deleteCustomer(cid) {
+    if (confirm('Delete this customer? This action cannot be undone.')) {
+        try {
+            await api(`/customers/${cid}`, { method: 'DELETE' });
+            showToast('Customer deleted', 'success');
+            loadCustomers();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+}
+
+async function unblockAccount(aid) {
+    try {
+        await api(`/accounts/${aid}/unblock`, { method: 'PUT' });
+        showToast('Account reactivated', 'success');
+        loadAccounts();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function loadAccountHistory(aid) {
+    switchPage('history');
+    await selectHistoryAccount(aid, `Account #${aid}`);
 }
 
 // ── FORMATTERS ───────────────────────────────────────────────────
