@@ -320,6 +320,7 @@ function renderAccountsTable() {
                             <div class="flex gap-2">
                                 <button onclick="loadAccountHistory(${a.account_id})" class="btn btn-ghost" style="padding: 6px 12px; font-size: 13px;">History</button>
                                 ${a.status === 'BLOCKED' ? `<button onclick="unblockAccount(${a.account_id})" class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;">Unblock</button>` : ''}
+                                ${currentUser && currentUser.role === 'admin' ? `<button onclick="deleteAccount(${a.account_id})" class="btn btn-ghost text-error" style="padding: 6px 12px; font-size: 13px;">Delete</button>` : ''}
                             </div>
                         </td>
                     </tr>
@@ -341,6 +342,7 @@ async function loadFraudLogs() {
                         <th>TXN ID</th>
                         <th>Fraud Reason</th>
                         <th>Logged At</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -350,6 +352,9 @@ async function loadFraudLogs() {
                             <td class="td-mono td-strong">#${l.transaction_id}</td>
                             <td class="text-error td-strong">${l.reason}</td>
                             <td class="td-dim">${fmtDate(l.created_at)}</td>
+                            <td>
+                                <button onclick="openInvestigationModal(null, ${l.transaction_id})" class="btn btn-ghost" style="padding: 6px 12px; font-size: 13px;">Investigate</button>
+                            </td>
                         </tr>
                     `).join('')}
                 </tbody>
@@ -513,11 +518,10 @@ function renderTable(containerId, data, columns, compact = false) {
         if (col === 'Merchant') return `<td>${row.merchant_name || '—'}</td>`;
         if (col === 'Reason') return `<td class="text-error td-strong">${row.fraud_reason || row.reason}</td>`;
         if (col === 'Actions') {
-            return `
-                                    <td>
-                                        ${row.status === 'FLAGGED' ? `<button onclick="openInvestigationModal(null, ${row.transaction_id})" class="btn btn-ghost" style="padding: 6px 12px; font-size: 13px;">Investigate</button>` : '—'}
-                                    </td>
-                                `;
+            const investigateBtn = row.status === 'FLAGGED' ? `<button onclick="openInvestigationModal(null, ${row.transaction_id})" class="btn btn-ghost" style="padding: 6px 12px; font-size: 13px;">Investigate</button>` : '';
+            const deleteBtn = (currentUser && currentUser.role === 'admin') ? `<button onclick="deleteTransaction(${row.transaction_id})" class="btn btn-ghost text-error" style="padding: 6px 12px; font-size: 13px;">Delete</button>` : '';
+            const empty = (!investigateBtn && !deleteBtn) ? '—' : '';
+            return `<td><div class="flex gap-2">${investigateBtn}${deleteBtn}${empty}</div></td>`;
         }
         return `<td>${row[col.toLowerCase()] || ''}</td>`;
     }).join('')}
@@ -796,6 +800,31 @@ async function unblockAccount(aid) {
         loadAccounts();
     } catch (e) {
         showToast(e.message, 'error');
+    }
+}
+
+async function deleteAccount(aid) {
+    if (confirm('Delete this account? All transactions under it will also be deleted. This cannot be undone.')) {
+        try {
+            await api(`/accounts/${aid}`, { method: 'DELETE' });
+            showToast('Account deleted', 'success');
+            loadAccounts();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+}
+
+async function deleteTransaction(tid) {
+    if (confirm('Delete this transaction? This cannot be undone.')) {
+        try {
+            await api(`/transactions/${tid}`, { method: 'DELETE' });
+            showToast('Transaction deleted', 'success');
+            loadTransactions();
+            loadDashboard();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
     }
 }
 

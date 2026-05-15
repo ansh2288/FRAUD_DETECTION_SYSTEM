@@ -28,7 +28,7 @@ CORS(app, supports_credentials=True)
 DB_CONFIG = {
     "host":     "localhost",
     "user":     "root",
-    "password": "Kalpana@1",
+    "password": "root",
     "database": "fraud_detection_db"
 }
 
@@ -365,6 +365,16 @@ def unblock_account(aid):
     return jsonify({"message": f"Account {aid} reactivated"})
 
 
+@app.route('/accounts/<int:aid>', methods=['DELETE'])
+@require_role('admin')
+def delete_account(aid):
+    acc = db_query("SELECT account_id FROM accounts WHERE account_id=%s", (aid,), fetch="one")
+    if not acc:
+        return jsonify({"error": "Account not found"}), 404
+    db_query("DELETE FROM accounts WHERE account_id=%s", (aid,), commit=True)
+    return jsonify({"message": "Account deleted"})
+
+
 # Account transaction history
 @app.route('/api/account-history/<int:aid>', methods=['GET'])
 @require_login
@@ -504,6 +514,16 @@ def add_transaction():
         "FAILED":  "Transaction failed — insufficient balance or account blocked."
     }.get(txn["status"], "Recorded.")
     return jsonify({"message": msg, "transaction_id": new_id, "status": txn["status"]}), 201
+
+
+@app.route('/transactions/<int:tid>', methods=['DELETE'])
+@require_role('admin')
+def delete_transaction(tid):
+    txn = db_query("SELECT transaction_id FROM transactions WHERE transaction_id=%s", (tid,), fetch="one")
+    if not txn:
+        return jsonify({"error": "Transaction not found"}), 404
+    db_query("DELETE FROM transactions WHERE transaction_id=%s", (tid,), commit=True)
+    return jsonify({"message": "Transaction deleted"})
 
 
 # ══════════════════════════════════════════════════════════════
